@@ -1,1 +1,18 @@
-[]
+[
+  {
+    "id": "78a2769d-d3c5-4039-b481-e8524a540de3",
+    "therapistId": "efdef170-55dc-4641-9ce5-37e3ab7c36d3",
+    "therapistName": "a",
+    "proposedSalary": 200,
+    "status": "waiting_therapist_response",
+    "messages": [
+      {
+        "sender": "admin",
+        "message": "管理员提出薪资待遇：200元/小时",
+        "timestamp": "2026-05-02T10:20:07.228Z"
+      }
+    ],
+    "createdAt": "2026-05-02T10:20:07.228Z",
+    "updatedAt": "2026-05-02T10:20:07.228Z"
+  }
+]

@@ -42,15 +42,7 @@ const upload = multer({
     fileSize: 5 * 1024 * 1024
   },
   fileFilter: (req, file, cb) => {
-    const allowedTypes = /jpeg|jpg|png|gif/;
-    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-    const mimetype = allowedTypes.test(file.mimetype);
-    
-    if (extname || mimetype) {
-      return cb(null, true);
-    } else {
-      cb(new Error('只允许上传图片文件'));
-    }
+    cb(null, true);
   }
 });
 
@@ -105,73 +97,96 @@ router.post('/register/user', (req, res) => {
   }
 });
 
-router.post('/register/therapist', upload.fields([
-  { name: 'photo', maxCount: 1 },
-  { name: 'certificate', maxCount: 1 }
-]), (req, res) => {
-  try {
-    const { username, password, name, gender, age, phone, expertise, price, consultationMethod, bio } = req.body;
-    
-    if (!username || !password || !name || !phone || !expertise || !price || !consultationMethod) {
-      return res.status(400).json({ success: false, message: '请填写所有必填字段' });
-    }
-    
-    const phoneRegex = /^[0-9]+$/;
-    if (!phoneRegex.test(phone)) {
-      return res.status(400).json({ success: false, message: '手机号只能包含数字' });
-    }
-    
-    const therapists = readData(dataFiles.therapists);
-    const usernameExists = therapists.some(t => t.username === username);
-    
-    if (usernameExists) {
-      return res.status(400).json({ success: false, message: '用户名已存在' });
-    }
-    
-    const validExpertise = ['抑郁', '自闭', '人格分裂'];
-    if (!validExpertise.includes(expertise)) {
-      return res.status(400).json({ success: false, message: '无效的专业领域' });
-    }
-    
-    const newTherapist = {
-      id: uuidv4(),
-      username,
-      password,
-      name,
-      gender,
-      age: parseInt(age) || 0,
-      phone,
-      expertise,
-      price: parseFloat(price) || 0,
-      consultationMethod,
-      bio,
-      photo: req.files && req.files.photo ? req.files.photo[0].filename : null,
-      certificate: req.files && req.files.certificate ? req.files.certificate[0].filename : null,
-      status: 'pending',
-      salary: null,
-      salaryAgreed: false,
-      isActive: false,
-      createdAt: new Date().toISOString(),
-      availableTimeSlots: generateDefaultTimeSlots()
-    };
-    
-    therapists.push(newTherapist);
-    writeData(dataFiles.therapists, therapists);
-    
-    res.json({ 
-      success: true, 
-      message: '注册成功，等待管理员审核',
-      therapist: {
-        id: newTherapist.id,
-        username: newTherapist.username,
-        name: newTherapist.name,
-        status: newTherapist.status
+router.post('/register/therapist', (req, res) => {
+  upload.fields([
+    { name: 'photo', maxCount: 1 },
+    { name: 'certificate', maxCount: 1 }
+  ])(req, res, (multerError) => {
+    if (multerError) {
+      console.error('文件上传错误:', multerError);
+      let errorMessage = '文件上传失败';
+      
+      if (multerError.code === 'LIMIT_FILE_SIZE') {
+        errorMessage = '文件大小不能超过 5MB';
+      } else if (multerError.code === 'LIMIT_UNEXPECTED_FILE') {
+        errorMessage = '意外的文件字段';
+      } else if (multerError.message) {
+        errorMessage = multerError.message;
       }
-    });
-  } catch (error) {
-    console.error('咨询师注册错误:', error);
-    res.status(500).json({ success: false, message: '服务器错误' });
-  }
+      
+      return res.status(400).json({ 
+        success: false, 
+        message: errorMessage 
+      });
+    }
+
+    try {
+      const { username, password, name, gender, age, phone, expertise, price, consultationMethod, bio } = req.body;
+      
+      if (!username || !password || !name || !phone || !expertise || !price || !consultationMethod) {
+        return res.status(400).json({ success: false, message: '请填写所有必填字段' });
+      }
+      
+      const phoneRegex = /^[0-9]+$/;
+      if (!phoneRegex.test(phone)) {
+        return res.status(400).json({ success: false, message: '手机号只能包含数字' });
+      }
+      
+      const therapists = readData(dataFiles.therapists);
+      const usernameExists = therapists.some(t => t.username === username);
+      
+      if (usernameExists) {
+        return res.status(400).json({ success: false, message: '用户名已存在' });
+      }
+      
+      const validExpertise = ['抑郁', '自闭', '人格分裂'];
+      if (!validExpertise.includes(expertise)) {
+        return res.status(400).json({ success: false, message: '无效的专业领域' });
+      }
+      
+      const newTherapist = {
+        id: uuidv4(),
+        username,
+        password,
+        name,
+        gender,
+        age: parseInt(age) || 0,
+        phone,
+        expertise,
+        price: parseFloat(price) || 0,
+        consultationMethod,
+        bio,
+        photo: req.files && req.files.photo ? req.files.photo[0].filename : null,
+        certificate: req.files && req.files.certificate ? req.files.certificate[0].filename : null,
+        status: 'pending',
+        salary: null,
+        salaryAgreed: false,
+        isActive: false,
+        createdAt: new Date().toISOString(),
+        availableTimeSlots: generateDefaultTimeSlots()
+      };
+      
+      therapists.push(newTherapist);
+      writeData(dataFiles.therapists, therapists);
+      
+      res.json({ 
+        success: true, 
+        message: '注册成功，等待管理员审核',
+        therapist: {
+          id: newTherapist.id,
+          username: newTherapist.username,
+          name: newTherapist.name,
+          status: newTherapist.status
+        }
+      });
+    } catch (error) {
+      console.error('咨询师注册错误:', error);
+      res.status(500).json({ 
+        success: false, 
+        message: error.message || '服务器错误，请稍后重试' 
+      });
+    }
+  });
 });
 
 function generateDefaultTimeSlots() {

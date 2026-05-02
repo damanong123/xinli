@@ -170,7 +170,14 @@
                         body: formData
                     });
 
-                    const result = await response.json();
+                    let result;
+                    try {
+                        result = await response.json();
+                    } catch (jsonError) {
+                        console.error('解析响应错误:', jsonError);
+                        showAlert(`服务器响应错误: ${response.status} ${response.statusText}`, 'error');
+                        return;
+                    }
 
                     if (result.success) {
                         showAlert('注册申请已提交，请等待管理员审核！', 'success');
@@ -183,7 +190,11 @@
                     }
                 } catch (error) {
                     console.error('注册错误:', error);
-                    showAlert('网络错误，请稍后重试', 'error');
+                    let errorMessage = '网络错误，请稍后重试';
+                    if (error.message) {
+                        errorMessage = `错误: ${error.message}`;
+                    }
+                    showAlert(errorMessage, 'error');
                 }
             });
         });
