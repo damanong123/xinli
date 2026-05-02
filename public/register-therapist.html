@@ -155,6 +155,13 @@
                     return;
                 }
 
+                const phone = document.getElementById('phone').value;
+                const phoneRegex = /^[0-9]+$/;
+                if (!phoneRegex.test(phone)) {
+                    showAlert('手机号只能包含数字', 'error');
+                    return;
+                }
+
                 const formData = new FormData(registerForm);
 
                 try {

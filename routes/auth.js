@@ -45,7 +45,8 @@ const upload = multer({
     const allowedTypes = /jpeg|jpg|png|gif/;
     const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
     const mimetype = allowedTypes.test(file.mimetype);
-    if (extname && mimetype) {
+    
+    if (extname || mimetype) {
       return cb(null, true);
     } else {
       cb(new Error('只允许上传图片文件'));
@@ -59,6 +60,11 @@ router.post('/register/user', (req, res) => {
     
     if (!username || !password || !name || !phone) {
       return res.status(400).json({ success: false, message: '请填写所有必填字段' });
+    }
+    
+    const phoneRegex = /^[0-9]+$/;
+    if (!phoneRegex.test(phone)) {
+      return res.status(400).json({ success: false, message: '手机号只能包含数字' });
     }
     
     const users = readData(dataFiles.users);
@@ -108,6 +114,11 @@ router.post('/register/therapist', upload.fields([
     
     if (!username || !password || !name || !phone || !expertise || !price || !consultationMethod) {
       return res.status(400).json({ success: false, message: '请填写所有必填字段' });
+    }
+    
+    const phoneRegex = /^[0-9]+$/;
+    if (!phoneRegex.test(phone)) {
+      return res.status(400).json({ success: false, message: '手机号只能包含数字' });
     }
     
     const therapists = readData(dataFiles.therapists);

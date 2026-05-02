@@ -1,1 +1,13 @@
-[]
+[
+  {
+    "id": "0c294c24-5cd7-409a-bb9d-f2f7d19f1ea7",
+    "username": "a",
+    "password": "aaaaaa",
+    "name": "a",
+    "gender": "男",
+    "age": 20,
+    "phone": "a",
+    "role": "user",
+    "createdAt": "2026-05-02T10:02:13.339Z"
+  }
+]
