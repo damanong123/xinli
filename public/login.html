@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 在线心理咨询预约系统</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <a href="/" class="logo">心理咨询中心</a>
+            <nav>
+                <a href="/">首页</a>
+                <a href="register-user.html">用户注册</a>
+                <a href="register-therapist.html">咨询师注册</a>
+            </nav>
+        </div>
+    </header>
+
+    <div class="auth-container">
+        <div class="auth-card">
+            <h2>登录系统</h2>
+            
+            <div id="alert-container"></div>
+
+            <div class="role-selector">
+                <div class="role-option selected" data-role="user">
+                    <div class="icon">👤</div>
+                    <div class="label">用户</div>
+                </div>
+                <div class="role-option" data-role="therapist">
+                    <div class="icon">👨‍⚕️</div>
+                    <div class="label">咨询师</div>
+                </div>
+                <div class="role-option" data-role="admin">
+                    <div class="icon">👑</div>
+                    <div class="label">管理员</div>
+                </div>
+            </div>
+
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="username">用户名</label>
+                    <input type="text" id="username" name="username" required placeholder="请输入用户名">
+                </div>
+
+                <div class="form-group">
+                    <label for="password">密码</label>
+                    <input type="password" id="password" name="password" required placeholder="请输入密码">
+                </div>
+
+                <input type="hidden" id="role" name="role" value="user">
+
+                <button type="submit" class="btn btn-primary" style="width: 100%;">
+                    登录
+                </button>
+            </form>
+
+            <div style="text-align: center; margin-top: 20px;">
+                <p style="color: #999;">
+                    还没有账号？
+                    <a href="register-user.html" style="color: #667eea;">用户注册</a> | 
+                    <a href="register-therapist.html" style="color: #667eea;">咨询师注册</a>
+                </p>
+            </div>
+
+            <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #eee; font-size: 12px; color: #999;">
+                <p style="margin-bottom: 5px;">💡 管理员默认账号：admin / admin123</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/common.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const roleOptions = document.querySelectorAll('.role-option');
+            const roleInput = document.getElementById('role');
+
+            roleOptions.forEach(option => {
+                option.addEventListener('click', function() {
+                    roleOptions.forEach(opt => opt.classList.remove('selected'));
+                    this.classList.add('selected');
+                    roleInput.value = this.dataset.role;
+                });
+            });
+
+            const loginForm = document.getElementById('login-form');
+            loginForm.addEventListener('submit', async function(e) {
+                e.preventDefault();
+
+                const formData = {
+                    username: document.getElementById('username').value,
+                    password: document.getElementById('password').value,
+                    role: document.getElementById('role').value
+                };
+
+                try {
+                    const response = await fetch('/api/auth/login', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(formData)
+                    });
+
+                    const result = await response.json();
+
+                    if (result.success) {
+                        showAlert('登录成功！', 'success');
+                        
+                        setTimeout(() => {
+                            switch (result.user.role) {
+                                case 'admin':
+                                    window.location.href = '/admin/dashboard.html';
+                                    break;
+                                case 'therapist':
+                                    window.location.href = '/therapist/dashboard.html';
+                                    break;
+                                case 'user':
+                                    window.location.href = '/user/dashboard.html';
+                                    break;
+                                default:
+                                    window.location.href = '/';
+                            }
+                        }, 1000);
+                    } else {
+                        showAlert(result.message || '登录失败', 'error');
+                    }
+                } catch (error) {
+                    console.error('登录错误:', error);
+                    showAlert('网络错误，请稍后重试', 'error');
+                }
+            });
+        });
+
+        function showAlert(message, type) {
+            const container = document.getElementById('alert-container');
+            const alertClass = type === 'success' ? 'alert-success' : 'alert-error';
+            
+            container.innerHTML = `
+                <div class="alert ${alertClass}">
+                    ${message}
+                </div>
+            `;
+
+            setTimeout(() => {
+                container.innerHTML = '';
+            }, 3000);
+        }
+    </script>
+</body>
+</html>

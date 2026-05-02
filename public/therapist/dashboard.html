@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>咨询师仪表盘 - 在线心理咨询预约系统</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <a href="/therapist/dashboard.html" class="logo">心理咨询中心</a>
+            <nav>
+                <a href="#" onclick="showSection('dashboard')">仪表盘</a>
+                <a href="#" onclick="showSection('profile')">我的资料</a>
+                <a href="#" onclick="showSection('timeslots')">时间设置</a>
+                <a href="#" onclick="showSection('negotiation')">薪资协商</a>
+                <a href="#" onclick="showSection('appointments')">预约管理</a>
+                <button onclick="logout()">退出登录</button>
+            </nav>
+        </div>
+    </header>
+
+    <div class="container" style="padding: 40px 20px;">
+        <div id="alert-container"></div>
+
+        <div id="section-dashboard" class="section">
+            <h2 style="color: white; margin-bottom: 30px;">仪表盘</h2>
+            
+            <div class="dashboard-grid">
+                <div class="stat-card">
+                    <div class="icon">📅</div>
+                    <div class="number" id="stat-total-appointments">0</div>
+                    <div class="label">总预约数</div>
+                </div>
+                <div class="stat-card">
+                    <div class="icon">⏳</div>
+                    <div class="number" id="stat-pending-appointments">0</div>
+                    <div class="label">待确认</div>
+                </div>
+                <div class="stat-card">
+                    <div class="icon">✅</div>
+                    <div class="number" id="stat-confirmed-appointments">0</div>
+                    <div class="label">已确认</div>
+                </div>
+                <div class="stat-card">
+                    <div class="icon">🎉</div>
+                    <div class="number" id="stat-completed-appointments">0</div>
+                    <div class="label">已完成</div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top: 30px;">
+                <div class="card-header">
+                    <h2>账号状态</h2>
+                </div>
+                <div id="account-status">
+                    <div class="empty-state">
+                        <div class="icon">⏳</div>
+                        <p>加载中...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="section-profile" class="section" style="display: none;">
+            <h2 style="color: white; margin-bottom: 30px;">我的资料</h2>
+            <div class="card">
+                <div id="profile-content">
+                    <div class="empty-state">
+                        <div class="icon">⏳</div>
+                        <p>加载中...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="section-timeslots" class="section" style="display: none;">
+            <h2 style="color: white; margin-bottom: 30px;">时间设置</h2>
+            <div class="card">
+                <p style="margin-bottom: 20px; color: #666;">勾选可用的时间段，取消勾选则表示该时间段不可预约。</p>
+                <div id="timeslots-content">
+                    <div class="empty-state">
+                        <div class="icon">⏳</div>
+                        <p>加载中...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="section-negotiation" class="section" style="display: none;">
+            <h2 style="color: white; margin-bottom: 30px;">薪资协商</h2>
+            <div class="card">
+                <div id="negotiation-content">
+                    <div class="empty-state">
+                        <div class="icon">⏳</div>
+                        <p>加载中...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="section-appointments" class="section" style="display: none;">
+            <h2 style="color: white; margin-bottom: 30px;">预约管理</h2>
+            <div class="card">
+                <div id="appointments-list">
+                    <div class="empty-state">
+                        <div class="icon">📭</div>
+                        <p>暂无预约数据</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/common.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async function() {
+            const user = await checkAuth('therapist');
+            if (!user) return;
+            
+            await loadDashboard();
+            await loadProfile();
+            await loadTimeSlots();
+            await loadNegotiation();
+            await loadAppointments();
+        });
+
+        function showSection(section) {
+            document.querySelectorAll('.section').forEach(s => s.style.display = 'none');
+            document.getElementById('section-' + section).style.display = 'block';
+        }
+
+        async function loadDashboard() {
+            try {
+                const response = await fetch('/api/therapist/profile');
+                const result = await response.json();
+                
+                if (result.success) {
+                    const therapist = result.therapist;
+                    
+                    let statusHtml = '';
+                    if (therapist.status === 'pending') {
+                        statusHtml = `
+                            <div class="alert alert-info">
+                                <strong>⏳ 审核中</strong><br>
+                                您的注册申请正在等待管理员审核，请耐心等待。
+                            </div>
+                        `;
+                    } else if (therapist.status === 'rejected') {
+                        statusHtml = `
+                            <div class="alert alert-error">
+                                <strong>❌ 未通过审核</strong><br>
+                                您的注册申请未通过审核，原因：${therapist.rejectReason || '未提供原因'}
+                            </div>
+                        `;
+                    } else if (therapist.status === 'approved') {
+                        if (!therapist.salaryAgreed) {
+                            statusHtml = `
+                                <div class="alert alert-info">
+                                    <strong>💼 薪资协商中</strong><br>
+                                    您已通过审核，请前往"薪资协商"页面确认薪资待遇后即可开始接诊。
+                                </div>
+                            `;
+                        } else if (therapist.isActive) {
+                            statusHtml = `
+                                <div class="alert alert-success">
+                                    <strong>✅ 已激活</strong><br>
+                                    您的账号已激活，可以正常接诊患者。<br>
+                                    当前薪资：${therapist.salary}元/小时
+                                </div>
+                            `;
+                        }
+                    }
+                    
+                    document.getElementById('account-status').innerHTML = statusHtml;
+                }
+
+                const appointmentsResponse = await fetch('/api/therapist/appointments');
+                const appointmentsResult = await appointmentsResponse.json();
+                
+                if (appointmentsResult.success) {
+                    const appointments = appointmentsResult.appointments;
+                    document.getElementById('stat-total-appointments').textContent = appointments.length;
+                    document.getElementById('stat-pending-appointments').textContent = appointments.filter(a => a.status === 'pending').length;
+                    document.getElementById('stat-confirmed-appointments').textContent = appointments.filter(a => a.status === 'confirmed').length;
+                    document.getElementById('stat-completed-appointments').textContent = appointments.filter(a => a.status === 'completed').length;
+                }
+            } catch (error) {
+                console.error('加载仪表盘错误:', error);
+            }
+        }
+
+        async function loadProfile() {
+            try {
+                const response = await fetch('/api/therapist/profile');
+                const result = await response.json();
+                
+                if (result.success) {
+                    const therapist = result.therapist;
+                    
+                    let profileHtml = `
+                        <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 30px;">
+                            <div>
+                                ${therapist.photo ? `<img src="/uploads/${therapist.photo}" style="width: 100%; max-width: 200px; border-radius: 10px; margin-bottom: 20px;">` : ''}
+                            </div>
+                            <div>
+                                <h3 style="margin-bottom: 20px; color: #333;">${therapist.name}</h3>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+                                    <div><strong>用户名：</strong>${therapist.username}</div>
+                                    <div><strong>性别：</strong>${therapist.gender || '-'}</div>
+                                    <div><strong>年龄：</strong>${therapist.age || '-'}</div>
+                                    <div><strong>电话：</strong>${therapist.phone}</div>
+                                    <div><strong>专业领域：</strong><span class="expertise">${therapist.expertise}</span></div>
+                                    <div><strong>咨询价格：</strong>${therapist.price}元/小时</div>
+                                    <div><strong>咨询方式：</strong>${therapist.consultationMethod}</div>
+                                    <div><strong>状态：</strong><span class="status-badge ${getStatusBadgeClass(therapist.status)}">${getStatusText(therapist.status)}</span></div>
+                                    ${therapist.salary ? `<div><strong>薪资：</strong>${therapist.salary}元/小时</div>` : ''}
+                                </div>
+                                <div>
+                                    <strong>个人简介：</strong><br>
+                                    <p style="margin-top: 10px; color: #666; line-height: 1.6;">${therapist.bio || '-'}</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    
+                    document.getElementById('profile-content').innerHTML = profileHtml;
+                }
+            } catch (error) {
+                console.error('加载资料错误:', error);
+                showAlert('加载资料失败', 'error');
+            }
+        }
+
+        async function loadTimeSlots() {
+            try {
+                const response = await fetch('/api/therapist/profile');
+                const result = await response.json();
+                
+                if (result.success) {
+                    const therapist = result.therapist;
+                    const timeSlots = therapist.availableTimeSlots || [];
+                    
+                    if (timeSlots.length === 0) {
+                        document.getElementById('timeslots-content').innerHTML = `
+                            <div class="empty-state">
+                                <div class="icon">📭</div>
+                                <p>暂无时间段设置</p>
+                            </div>
+                        `;
+                        return;
+                    }
+
+                    const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+                    let html = '<div style="display: flex; justify-content: flex-end; margin-bottom: 20px;"><button class="btn btn-primary" onclick="saveTimeSlots()">保存设置</button></div>';
+                    
+                    days.forEach(day => {
+                        const daySlots = timeSlots.filter(slot => slot.day === day);
+                        if (daySlots.length > 0) {
+                            html += `
+                                <div style="margin-bottom: 20px; padding: 15px; background: #f9f9f9; border-radius: 5px;">
+                                    <h4 style="margin-bottom: 15px; color: #555;">${day}</h4>
+                                    <div class="time-slots">
+                            `;
+                            
+                            daySlots.forEach((slot, index) => {
+                                const checked = slot.available ? 'checked' : '';
+                                const slotId = `slot-${day}-${index}`;
+                                html += `
+                                    <label class="time-slot ${slot.available ? '' : 'unavailable'}" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                        <input type="checkbox" id="${slotId}" data-day="${day}" data-time="${slot.time}" ${checked} onchange="toggleSlot(this)">
+                                        <span>${slot.time}</span>
+                                    </label>
+                                `;
+                            });
+                            
+                            html += `
+                                    </div>
+                                </div>
+                            `;
+                        }
+                    });
+                    
+                    document.getElementById('timeslots-content').innerHTML = html;
+                }
+            } catch (error) {
+                console.error('加载时间段错误:', error);
+                showAlert('加载时间段失败', 'error');
+            }
+        }
+
+        function toggleSlot(checkbox) {
+            const label = checkbox.closest('.time-slot');
+            if (checkbox.checked) {
+                label.classList.remove('unavailable');
+            } else {
+                label.classList.add('unavailable');
+            }
+        }
+
+        async function saveTimeSlots() {
+            try {
+                const response = await fetch('/api/therapist/profile');
+                const result = await response.json();
+                
+                if (result.success) {
+                    const therapist = result.therapist;
+                    const timeSlots = therapist.availableTimeSlots || [];
+                    
+                    const checkboxes = document.querySelectorAll('#timeslots-content input[type="checkbox"]');
+                    checkboxes.forEach(checkbox => {
+                        const day = checkbox.dataset.day;
+                        const time = checkbox.dataset.time;
+                        const slotIndex = timeSlots.findIndex(slot => slot.day === day && slot.time === time);
+                        if (slotIndex !== -1) {
+                            timeSlots[slotIndex].available = checkbox.checked;
+                        }
+                    });
+
+                    const saveResponse = await fetch('/api/therapist/timeslots', {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            availableTimeSlots: timeSlots
+                        })
+                    });
+
+                    const saveResult = await saveResponse.json();
+
+                    if (saveResult.success) {
+                        showAlert('时间设置已保存', 'success');
+                    } else {
+                        showAlert(saveResult.message || '保存失败', 'error');
+                    }
+                }
+            } catch (error) {
+                console.error('保存时间段错误:', error);
+                showAlert('网络错误，请稍后重试', 'error');
+            }
+        }
+
+        async function loadNegotiation() {
+            try {
+                const response = await fetch('/api/therapist/salary-negotiation');
+                const result = await response.json();
+                
+                if (result.success) {
+                    const negotiation = result.negotiation;
+                    
+                    if (!negotiation) {
+                        document.getElementById('negotiation-content').innerHTML = `
+                            <div class="empty-state">
+                                <div class="icon">⏳</div>
+                                <p>请等待管理员审核通过后再进行薪资协商</p>
+                            </div>
+                        `;
+                        return;
+                    }
+
+                    let messagesHtml = '<div class="chat-messages" style="height: 300px; overflow-y: auto; border: 1px solid #eee; border-radius: 5px; padding: 15px; margin-bottom: 15px;">';
+                    
+                    negotiation.messages.forEach(msg => {
+                        const senderClass = msg.sender === 'admin' ? 'admin' : 'therapist';
+                        const senderName = msg.sender === 'admin' ? '管理员' : '我';
+                        messagesHtml += `
+                            <div class="message ${senderClass}">
+                                <strong>${senderName}</strong><br>
+                                ${msg.message}
+                                <div class="message-time">${formatDate(msg.timestamp)}</div>
+                            </div>
+                        `;
+                    });
+                    
+                    messagesHtml += '</div>';
+                    
+                    let contentHtml = `
+                        <div style="margin-bottom: 15px; padding: 15px; background: #f9f9f9; border-radius: 5px;">
+                            <strong>当前状态：</strong>
+                            <span class="status-badge ${negotiation.status === 'agreed' ? 'status-approved' : 'status-pending'}">
+                                ${negotiation.status === 'agreed' ? '已达成协议' : 
+                                  negotiation.status === 'waiting_therapist_response' ? '等待您的回复' : 
+                                  negotiation.status === 'waiting_admin_response' ? '等待管理员回复' : negotiation.status}
+                            </span><br>
+                            <strong>当前提议薪资：</strong>${negotiation.proposedSalary}元/小时
+                        </div>
+                        ${messagesHtml}
+                    `;
+
+                    if (negotiation.status !== 'agreed') {
+                        contentHtml += `
+                            <div class="form-group">
+                                <label for="negotiation-salary">新的薪资提议（元/小时）</label>
+                                <input type="number" id="negotiation-salary" min="0" step="0.01" placeholder="留空则保持当前薪资">
+                            </div>
+                            <div class="form-group">
+                                <label for="negotiation-message">消息</label>
+                                <textarea id="negotiation-message" placeholder="请输入消息内容"></textarea>
+                            </div>
+                            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                                ${negotiation.status === 'waiting_therapist_response' ? `
+                                    <button class="btn btn-success" onclick="acceptSalary()">接受薪资</button>
+                                ` : ''}
+                                <button class="btn btn-primary" onclick="sendNegotiationMessage('negotiate')">协商薪资</button>
+                            </div>
+                        `;
+                    } else {
+                        contentHtml += `
+                            <div class="alert alert-success">
+                                <strong>✅ 薪资已确认</strong><br>
+                                您已确认薪资待遇：${negotiation.proposedSalary}元/小时，可以开始接诊患者了。
+                            </div>
+                        `;
+                    }
+                    
+                    document.getElementById('negotiation-content').innerHTML = contentHtml;
+                }
+            } catch (error) {
+                console.error('加载薪资协商错误:', error);
+                showAlert('加载数据失败', 'error');
+            }
+        }
+
+        async function acceptSalary() {
+            try {
+                const response = await fetch('/api/therapist/salary-negotiation/message', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        action: 'accept'
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert('薪资已确认，您现在可以开始接诊患者了！', 'success');
+                    await loadNegotiation();
+                    await loadDashboard();
+                } else {
+                    showAlert(result.message || '操作失败', 'error');
+                }
+            } catch (error) {
+                console.error('接受薪资错误:', error);
+                showAlert('网络错误，请稍后重试', 'error');
+            }
+        }
+
+        async function sendNegotiationMessage(action) {
+            const message = document.getElementById('negotiation-message').value;
+            const proposedSalary = document.getElementById('negotiation-salary').value;
+            
+            if (!message && !proposedSalary) {
+                showAlert('请输入消息或新的薪资提议', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/therapist/salary-negotiation/message', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        message: message || '调整薪资提议',
+                        proposedSalary: proposedSalary || undefined,
+                        action: action
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert('消息已发送', 'success');
+                    await loadNegotiation();
+                } else {
+                    showAlert(result.message || '发送失败', 'error');
+                }
+            } catch (error) {
+                console.error('发送消息错误:', error);
+                showAlert('网络错误，请稍后重试', 'error');
+            }
+        }
+
+        async function loadAppointments() {
+            try {
+                const response = await fetch('/api/therapist/appointments');
+                const result = await response.json();
+                
+                if (result.success) {
+                    renderAppointmentList(result.appointments);
+                }
+            } catch (error) {
+                console.error('加载预约列表错误:', error);
+            }
+        }
+
+        function renderAppointmentList(appointments) {
+            const container = document.getElementById('appointments-list');
+            
+            if (appointments.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">📭</div>
+                        <p>暂无预约数据</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '<table><thead><tr><th>用户</th><th>日期</th><th>时间</th><th>价格</th><th>咨询方式</th><th>状态</th><th>操作</th></tr></thead><tbody>';
+
+            appointments.forEach(appointment => {
+                let actionsHtml = '';
+                
+                if (appointment.status === 'pending') {
+                    actionsHtml = `
+                        <button class="btn btn-success btn-sm" onclick="confirmAppointment('${appointment.id}')">确认</button>
+                        <button class="btn btn-danger btn-sm" onclick="cancelAppointment('${appointment.id}')">取消</button>
+                    `;
+                } else if (appointment.status === 'confirmed') {
+                    actionsHtml = `
+                        <button class="btn btn-success btn-sm" onclick="completeAppointment('${appointment.id}')">完成</button>
+                        <button class="btn btn-danger btn-sm" onclick="cancelAppointment('${appointment.id}')">取消</button>
+                    `;
+                } else {
+                    actionsHtml = '<span style="color: #999;">无操作</span>';
+                }
+
+                html += `
+                    <tr>
+                        <td>${appointment.userName}</td>
+                        <td>${appointment.day}</td>
+                        <td>${appointment.time}</td>
+                        <td>${appointment.price}元</td>
+                        <td>${appointment.consultationMethod}</td>
+                        <td><span class="status-badge ${getStatusBadgeClass(appointment.status)}">${getStatusText(appointment.status)}</span></td>
+                        <td>${actionsHtml}</td>
+                    </tr>
+                `;
+            });
+
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        async function confirmAppointment(appointmentId) {
+            try {
+                const response = await fetch(`/api/therapist/appointments/${appointmentId}/confirm`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert('预约已确认', 'success');
+                    await loadAppointments();
+                    await loadDashboard();
+                } else {
+                    showAlert(result.message || '操作失败', 'error');
+                }
+            } catch (error) {
+                console.error('确认预约错误:', error);
+                showAlert('网络错误，请稍后重试', 'error');
+            }
+        }
+
+        async function cancelAppointment(appointmentId) {
+            const reason = prompt('请输入取消原因：');
+            if (reason === null) return;
+            
+            try {
+                const response = await fetch(`/api/therapist/appointments/${appointmentId}/cancel`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        reason: reason
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert('预约已取消', 'success');
+                    await loadAppointments();
+                    await loadDashboard();
+                } else {
+                    showAlert(result.message || '操作失败', 'error');
+                }
+            } catch (error) {
+                console.error('取消预约错误:', error);
+                showAlert('网络错误，请稍后重试', 'error');
+            }
+        }
+
+        async function completeAppointment(appointmentId) {
+            if (!confirm('确认该预约已完成？')) return;
+            
+            try {
+                const response = await fetch(`/api/therapist/appointments/${appointmentId}/complete`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert('预约已完成', 'success');
+                    await loadAppointments();
+                    await loadDashboard();
+                } else {
+                    showAlert(result.message || '操作失败', 'error');
+                }
+            } catch (error) {
+                console.error('完成预约错误:', error);
+                showAlert('网络错误，请稍后重试', 'error');
+            }
+        }
+    </script>
+</body>
+</html>

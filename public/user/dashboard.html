@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户仪表盘 - 在线心理咨询预约系统</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <a href="/user/dashboard.html" class="logo">心理咨询中心</a>
+            <nav>
+                <a href="#" onclick="showSection('therapists')">找医生</a>
+                <a href="#" onclick="showSection('appointments')">我的预约</a>
+                <button onclick="logout()">退出登录</button>
+            </nav>
+        </div>
+    </header>
+
+    <div class="container" style="padding: 40px 20px;">
+        <div id="alert-container"></div>
+
+        <div id="section-therapists" class="section">
+            <h2 style="color: white; margin-bottom: 30px;">选择心理咨询师</h2>
+            
+            <div class="filter-section">
+                <h3>按专业领域筛选</h3>
+                <div class="expertise-filter">
+                    <button class="expertise-btn active" onclick="filterTherapists('all')">全部</button>
+                    <button class="expertise-btn" onclick="filterTherapists('抑郁')">抑郁</button>
+                    <button class="expertise-btn" onclick="filterTherapists('自闭')">自闭</button>
+                    <button class="expertise-btn" onclick="filterTherapists('人格分裂')">人格分裂</button>
+                </div>
+            </div>
+
+            <div id="therapists-list" class="therapists-grid">
+                <div class="card" style="grid-column: 1/-1;">
+                    <div class="empty-state">
+                        <div class="icon">⏳</div>
+                        <p>加载中...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="section-appointments" class="section" style="display: none;">
+            <h2 style="color: white; margin-bottom: 30px;">我的预约</h2>
+            <div class="card">
+                <div id="appointments-list">
+                    <div class="empty-state">
+                        <div class="icon">📭</div>
+                        <p>暂无预约数据</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="appointment-modal" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <div class="modal-header">
+                <h3>预约咨询</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div id="appointment-modal-content"></div>
+        </div>
+    </div>
+
+    <div id="edit-modal" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <div class="modal-header">
+                <h3>修改预约</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div id="edit-modal-content"></div>
+        </div>
+    </div>
+
+    <script src="/js/common.js"></script>
+    <script>
+        let currentTherapistId = null;
+        let currentAppointmentId = null;
+        let allTherapists = [];
+        let currentFilter = 'all';
+
+        document.addEventListener('DOMContentLoaded', async function() {
+            const user = await checkAuth('user');
+            if (!user) return;
+            
+            await loadTherapists();
+            await loadAppointments();
+        });
+
+        function showSection(section) {
+            document.querySelectorAll('.section').forEach(s => s.style.display = 'none');
+            document.getElementById('section-' + section).style.display = 'block';
+        }
+
+        async function loadTherapists() {
+            try {
+                const response = await fetch('/api/user/therapists');
+                const result = await response.json();
+                
+                if (result.success) {
+                    allTherapists = result.therapists;
+                    renderTherapists(allTherapists);
+                }
+            } catch (error) {
+                console.error('加载咨询师列表错误:', error);
+                showAlert('加载数据失败', 'error');
+            }
+        }
+
+        function filterTherapists(expertise) {
+            currentFilter = expertise;
+            
+            document.querySelectorAll('.expertise-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if ((expertise === 'all' && btn.textContent === '全部') || btn.textContent === expertise) {
+                    btn.classList.add('active');
+                }
+            });
+
+            const filteredTherapists = expertise === 'all' ? 
+                allTherapists : 
+                allTherapists.filter(t => t.expertise === expertise);
+            
+            renderTherapists(filteredTherapists);
+        }
+
+        function renderTherapists(therapists) {
+            const container = document.getElementById('therapists-list');
+            
+            if (therapists.length === 0) {
+                container.innerHTML = `
+                    <div class="card" style="grid-column: 1/-1;">
+                        <div class="empty-state">
+                            <div class="icon">📭</div>
+                            <p>暂无符合条件的咨询师</p>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+
+            therapists.forEach(therapist => {
+                const photoUrl = therapist.photo ? `/uploads/${therapist.photo}` : '';
+                
+                html += `
+                    <div class="therapist-card">
+                        <div class="therapist-header">
+                            ${photoUrl ? `<img src="${photoUrl}" alt="${therapist.name}" class="therapist-photo">` : 
+                            `<div style="width: 100px; height: 100px; border-radius: 50%; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; margin: 0 auto 15px; font-size: 40px;">👨‍⚕️</div>`}
+                            <h3 style="color: white; margin-bottom: 5px;">${therapist.name}</h3>
+                            <span class="expertise" style="background: rgba(255,255,255,0.2); color: white;">${therapist.expertise}</span>
+                        </div>
+                        <div class="therapist-info">
+                            <p><strong>性别：</strong>${therapist.gender || '-'}</p>
+                            <p><strong>年龄：</strong>${therapist.age || '-'}岁</p>
+                            <p><strong>咨询方式：</strong>${therapist.consultationMethod}</p>
+                            <p><strong>简介：</strong>${therapist.bio ? therapist.bio.substring(0, 100) + '...' : '-'}</p>
+                        </div>
+                        <div class="therapist-footer">
+                            <span class="price">${therapist.price}元/小时</span>
+                            <button class="btn btn-primary btn-sm" onclick="openAppointmentModal('${therapist.id}')">立即预约</button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        async function openAppointmentModal(therapistId) {
+            currentTherapistId = therapistId;
+            
+            try {
+                const therapist = allTherapists.find(t => t.id === therapistId);
+                const slotsResponse = await fetch(`/api/user/therapists/${therapistId}/available-slots`);
+                const slotsResult = await slotsResponse.json();
+                
+                if (slotsResult.success) {
+                    const availableSlots = slotsResult.availableSlots;
+                    
+                    let slotsHtml = '';
+                    const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+                    
+                    days.forEach(day => {
+                        const daySlots = availableSlots.filter(slot => slot.day === day);
+                        if (daySlots.length > 0) {
+                            slotsHtml += `
+                                <div style="margin-bottom: 15px; padding: 10px; background: #f9f9f9; border-radius: 5px;">
+                                    <h4 style="margin-bottom: 10px; color: #555;">${day}</h4>
+                                    <div class="time-slots">
+                            `;
+                            
+                            daySlots.forEach(slot => {
+                                slotsHtml += `
+                                    <div class="time-slot" onclick="selectTimeSlot('${day}', '${slot.time}', this)">
+                                        ${slot.time}
+                                    </div>
+                                `;
+                            });
+                            
+                            slotsHtml += `
+                                    </div>
+                                </div>
+                            `;
+                        }
+                    });
+
+                    if (!slotsHtml) {
+                        slotsHtml = `
+                            <div class="empty-state">
+                                <div class="icon">📭</div>
+                                <p>该咨询师暂无可用时间段</p>
+                            </div>
+                        `;
+                    }
+
+                    const modalHtml = `
+                        <div style="margin-bottom: 20px; padding: 15px; background: #f9f9f9; border-radius: 5px;">
+                            <h4 style="margin-bottom: 10px;">预约 ${therapist.name} 医生</h4>
+                            <p><strong>专业领域：</strong>${therapist.expertise}</p>
+                            <p><strong>咨询价格：</strong>${therapist.price}元/小时</p>
+                            <p><strong>咨询方式：</strong>${therapist.consultationMethod}</p>
+                        </div>
+                        <h4 style="margin-bottom: 15px;">选择时间</h4>
+                        ${slotsHtml}
+                        <div class="form-group" style="margin-top: 20px;">
+                            <label for="appointment-description">问题描述（可选）</label>
+                            <textarea id="appointment-description" placeholder="请简要描述您的问题或需求..."></textarea>
+                        </div>
+                        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                            <button class="btn btn-secondary close-modal">取消</button>
+                            <button class="btn btn-primary" onclick="submitAppointment()">确认预约</button>
+                        </div>
+                    `;
+
+                    document.getElementById('appointment-modal-content').innerHTML = modalHtml;
+                    openModal('appointment-modal');
+                }
+            } catch (error) {
+                console.error('加载预约信息错误:', error);
+                showAlert('加载数据失败', 'error');
+            }
+        }
+
+        let selectedDay = null;
+        let selectedTime = null;
+
+        function selectTimeSlot(day, time, element) {
+            document.querySelectorAll('.time-slot').forEach(slot => {
+                slot.classList.remove('selected');
+            });
+            
+            element.classList.add('selected');
+            selectedDay = day;
+            selectedTime = time;
+        }
+
+        async function submitAppointment() {
+            if (!selectedDay || !selectedTime) {
+                showAlert('请选择预约时间', 'error');
+                return;
+            }
+
+            const description = document.getElementById('appointment-description').value;
+
+            try {
+                const response = await fetch('/api/user/appointments/create', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        therapistId: currentTherapistId,
+                        day: selectedDay,
+                        time: selectedTime,
+                        description: description
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert('预约成功！等待咨询师确认', 'success');
+                    closeModal('appointment-modal');
+                    selectedDay = null;
+                    selectedTime = null;
+                    await loadTherapists();
+                    await loadAppointments();
+                } else {
+                    showAlert(result.message || '预约失败', 'error');
+                }
+            } catch (error) {
+                console.error('提交预约错误:', error);
+                showAlert('网络错误，请稍后重试', 'error');
+            }
+        }
+
+        async function loadAppointments() {
+            try {
+                const response = await fetch('/api/user/appointments');
+                const result = await response.json();
+                
+                if (result.success) {
+                    renderAppointmentList(result.appointments);
+                }
+            } catch (error) {
+                console.error('加载预约列表错误:', error);
+            }
+        }
+
+        function renderAppointmentList(appointments) {
+            const container = document.getElementById('appointments-list');
+            
+            if (appointments.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">📭</div>
+                        <p>暂无预约数据</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '<table><thead><tr><th>咨询师</th><th>专业领域</th><th>日期</th><th>时间</th><th>价格</th><th>状态</th><th>操作</th></tr></thead><tbody>';
+
+            appointments.forEach(appointment => {
+                let actionsHtml = '';
+                
+                if (appointment.status === 'pending' || appointment.status === 'confirmed') {
+                    actionsHtml = `
+                        <button class="btn btn-warning btn-sm" onclick="openEditModal('${appointment.id}')">修改</button>
+                        <button class="btn btn-danger btn-sm" onclick="cancelAppointment('${appointment.id}')">取消</button>
+                    `;
+                } else {
+                    actionsHtml = '<span style="color: #999;">无操作</span>';
+                }
+
+                html += `
+                    <tr>
+                        <td>${appointment.therapistName}</td>
+                        <td><span class="expertise">${appointment.therapistExpertise}</span></td>
+                        <td>${appointment.day}</td>
+                        <td>${appointment.time}</td>
+                        <td>${appointment.price}元</td>
+                        <td><span class="status-badge ${getStatusBadgeClass(appointment.status)}">${getStatusText(appointment.status)}</span></td>
+                        <td>${actionsHtml}</td>
+                    </tr>
+                `;
+            });
+
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        async function cancelAppointment(appointmentId) {
+            const reason = prompt('请输入取消原因：');
+            if (reason === null) return;
+            
+            try {
+                const response = await fetch(`/api/user/appointments/${appointmentId}/cancel`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        reason: reason
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert('预约已取消', 'success');
+                    await loadAppointments();
+                    await loadTherapists();
+                } else {
+                    showAlert(result.message || '操作失败', 'error');
+                }
+            } catch (error) {
+                console.error('取消预约错误:', error);
+                showAlert('网络错误，请稍后重试', 'error');
+            }
+        }
+
+        async function openEditModal(appointmentId) {
+            currentAppointmentId = appointmentId;
+            
+            try {
+                const appointmentsResponse = await fetch('/api/user/appointments');
+                const appointmentsResult = await appointmentsResponse.json();
+                
+                if (appointmentsResult.success) {
+                    const appointment = appointmentsResult.appointments.find(a => a.id === appointmentId);
+                    
+                    const therapistId = appointment.therapistId;
+                    const slotsResponse = await fetch(`/api/user/therapists/${therapistId}/available-slots`);
+                    const slotsResult = await slotsResponse.json();
+                    
+                    if (slotsResult.success) {
+                        const availableSlots = slotsResult.availableSlots;
+                        
+                        let slotsHtml = '';
+                        const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+                        
+                        days.forEach(day => {
+                            const daySlots = availableSlots.filter(slot => slot.day === day);
+                            if (daySlots.length > 0 || day === appointment.day) {
+                                slotsHtml += `
+                                    <div style="margin-bottom: 15px; padding: 10px; background: #f9f9f9; border-radius: 5px;">
+                                        <h4 style="margin-bottom: 10px; color: #555;">${day}</h4>
+                                        <div class="time-slots">
+                                `;
+                                
+                                if (day === appointment.day) {
+                                    slotsHtml += `
+                                        <div class="time-slot" style="background: #fff3cd; border-color: #ffeaa7;">
+                                            ${appointment.time} <small>(当前)</small>
+                                        </div>
+                                    `;
+                                }
+                                
+                                daySlots.forEach(slot => {
+                                    slotsHtml += `
+                                        <div class="time-slot" onclick="selectEditTimeSlot('${day}', '${slot.time}', this)">
+                                            ${slot.time}
+                                        </div>
+                                    `;
+                                });
+                                
+                                slotsHtml += `
+                                        </div>
+                                    </div>
+                                `;
+                            }
+                        });
+
+                        if (!slotsHtml) {
+                            slotsHtml = `
+                                <div class="empty-state">
+                                    <div class="icon">📭</div>
+                                    <p>该咨询师暂无可用时间段</p>
+                                </div>
+                            `;
+                        }
+
+                        const modalHtml = `
+                            <div style="margin-bottom: 20px; padding: 15px; background: #f9f9f9; border-radius: 5px;">
+                                <h4 style="margin-bottom: 10px;">修改预约</h4>
+                                <p><strong>咨询师：</strong>${appointment.therapistName}</p>
+                                <p><strong>当前时间：</strong>${appointment.day} ${appointment.time}</p>
+                            </div>
+                            <h4 style="margin-bottom: 15px;">选择新时间</h4>
+                            ${slotsHtml}
+                            <div class="form-group" style="margin-top: 20px;">
+                                <label for="edit-description">问题描述（可选）</label>
+                                <textarea id="edit-description" placeholder="请简要描述您的问题或需求...">${appointment.description || ''}</textarea>
+                            </div>
+                            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                                <button class="btn btn-secondary close-modal">取消</button>
+                                <button class="btn btn-primary" onclick="submitEdit()">确认修改</button>
+                            </div>
+                        `;
+
+                        document.getElementById('edit-modal-content').innerHTML = modalHtml;
+                        openModal('edit-modal');
+                    }
+                }
+            } catch (error) {
+                console.error('加载修改预约信息错误:', error);
+                showAlert('加载数据失败', 'error');
+            }
+        }
+
+        let editSelectedDay = null;
+        let editSelectedTime = null;
+
+        function selectEditTimeSlot(day, time, element) {
+            document.querySelectorAll('#edit-modal .time-slot').forEach(slot => {
+                slot.classList.remove('selected');
+            });
+            
+            element.classList.add('selected');
+            editSelectedDay = day;
+            editSelectedTime = time;
+        }
+
+        async function submitEdit() {
+            if (!editSelectedDay || !editSelectedTime) {
+                showAlert('请选择新的预约时间', 'error');
+                return;
+            }
+
+            const description = document.getElementById('edit-description').value;
+
+            try {
+                const response = await fetch(`/api/user/appointments/${currentAppointmentId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        newDay: editSelectedDay,
+                        newTime: editSelectedTime,
+                        description: description
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert('预约已修改，等待咨询师确认', 'success');
+                    closeModal('edit-modal');
+                    editSelectedDay = null;
+                    editSelectedTime = null;
+                    await loadAppointments();
+                    await loadTherapists();
+                } else {
+                    showAlert(result.message || '修改失败', 'error');
+                }
+            } catch (error) {
+                console.error('修改预约错误:', error);
+                showAlert('网络错误，请稍后重试', 'error');
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理员仪表盘 - 在线心理咨询预约系统</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <a href="/admin/dashboard.html" class="logo">心理咨询中心 - 管理后台</a>
+            <nav>
+                <a href="#" onclick="showSection('dashboard')">仪表盘</a>
+                <a href="#" onclick="showSection('pending')">待审核</a>
+                <a href="#" onclick="showSection('therapists')">咨询师管理</a>
+                <a href="#" onclick="showSection('negotiations')">薪资协商</a>
+                <a href="#" onclick="showSection('appointments')">预约管理</a>
+                <button onclick="logout()">退出登录</button>
+            </nav>
+        </div>
+    </header>
+
+    <div class="container" style="padding: 40px 20px;">
+        <div id="alert-container"></div>
+
+        <div id="section-dashboard" class="section">
+            <h2 style="color: white; margin-bottom: 30px;">仪表盘</h2>
+            
+            <div class="dashboard-grid">
+                <div class="stat-card">
+                    <div class="icon">👨‍⚕️</div>
+                    <div class="number" id="stat-total-therapists">0</div>
+                    <div class="label">总咨询师</div>
+                </div>
+                <div class="stat-card">
+                    <div class="icon">⏳</div>
+                    <div class="number" id="stat-pending-therapists">0</div>
+                    <div class="label">待审核</div>
+                </div>
+                <div class="stat-card">
+                    <div class="icon">✅</div>
+                    <div class="number" id="stat-active-therapists">0</div>
+                    <div class="label">活跃咨询师</div>
+                </div>
+                <div class="stat-card">
+                    <div class="icon">📅</div>
+                    <div class="number" id="stat-total-appointments">0</div>
+                    <div class="label">总预约数</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="section-pending" class="section" style="display: none;">
+            <h2 style="color: white; margin-bottom: 30px;">待审核咨询师</h2>
+            <div class="card">
+                <div id="pending-therapists-list">
+                    <div class="empty-state">
+                        <div class="icon">📭</div>
+                        <p>暂无待审核的咨询师</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="section-therapists" class="section" style="display: none;">
+            <h2 style="color: white; margin-bottom: 30px;">咨询师管理</h2>
+            <div class="card">
+                <div id="all-therapists-list">
+                    <div class="empty-state">
+                        <div class="icon">📭</div>
+                        <p>暂无咨询师数据</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="section-negotiations" class="section" style="display: none;">
+            <h2 style="color: white; margin-bottom: 30px;">薪资协商</h2>
+            <div class="card">
+                <div id="negotiations-list">
+                    <div class="empty-state">
+                        <div class="icon">📭</div>
+                        <p>暂无薪资协商记录</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="section-appointments" class="section" style="display: none;">
+            <h2 style="color: white; margin-bottom: 30px;">预约管理</h2>
+            <div class="card">
+                <div id="appointments-list">
+                    <div class="empty-state">
+                        <div class="icon">📭</div>
+                        <p>暂无预约数据</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="review-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>审核咨询师</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div id="review-therapist-detail"></div>
+            <div class="form-group">
+                <label for="review-salary">薪资待遇（元/小时）*</label>
+                <input type="number" id="review-salary" min="0" step="0.01" placeholder="请输入薪资待遇">
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn btn-success" onclick="approveTherapist()">通过</button>
+                <button class="btn btn-danger" onclick="showRejectModal()">拒绝</button>
+                <button class="btn btn-secondary close-modal">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="reject-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>拒绝申请</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="form-group">
+                <label for="reject-reason">拒绝原因</label>
+                <textarea id="reject-reason" placeholder="请输入拒绝原因"></textarea>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn btn-danger" onclick="rejectTherapist()">确认拒绝</button>
+                <button class="btn btn-secondary close-modal">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="negotiation-detail-modal" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <div class="modal-header">
+                <h3>薪资协商详情</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div id="negotiation-detail-content"></div>
+        </div>
+    </div>
+
+    <script src="/js/common.js"></script>
+    <script>
+        let currentTherapistId = null;
+        let currentNegotiationId = null;
+
+        document.addEventListener('DOMContentLoaded', async function() {
+            const user = await checkAuth('admin');
+            if (!user) return;
+            
+            await loadDashboard();
+            await loadPendingTherapists();
+            await loadAllTherapists();
+            await loadNegotiations();
+            await loadAppointments();
+        });
+
+        function showSection(section) {
+            document.querySelectorAll('.section').forEach(s => s.style.display = 'none');
+            document.getElementById('section-' + section).style.display = 'block';
+        }
+
+        async function loadDashboard() {
+            try {
+                const response = await fetch('/api/admin/statistics');
+                const result = await response.json();
+                
+                if (result.success) {
+                    const stats = result.statistics;
+                    document.getElementById('stat-total-therapists').textContent = stats.totalTherapists;
+                    document.getElementById('stat-pending-therapists').textContent = stats.pendingTherapists;
+                    document.getElementById('stat-active-therapists').textContent = stats.activeTherapists;
+                    document.getElementById('stat-total-appointments').textContent = stats.totalAppointments;
+                }
+            } catch (error) {
+                console.error('加载统计数据错误:', error);
+            }
+        }
+
+        async function loadPendingTherapists() {
+            try {
+                const response = await fetch('/api/admin/therapists/pending');
+                const result = await response.json();
+                
+                if (result.success) {
+                    renderTherapistList('pending-therapists-list', result.therapists, true);
+                }
+            } catch (error) {
+                console.error('加载待审核咨询师错误:', error);
+            }
+        }
+
+        async function loadAllTherapists() {
+            try {
+                const response = await fetch('/api/admin/therapists/all');
+                const result = await response.json();
+                
+                if (result.success) {
+                    renderTherapistList('all-therapists-list', result.therapists, false);
+                }
+            } catch (error) {
+                console.error('加载咨询师列表错误:', error);
+            }
+        }
+
+        function renderTherapistList(containerId, therapists, isPending) {
+            const container = document.getElementById(containerId);
+            
+            if (therapists.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">📭</div>
+                        <p>暂无数据</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '<table><thead><tr><th>姓名</th><th>性别</th><th>年龄</th><th>专业领域</th><th>咨询价格</th><th>状态</th>';
+            if (isPending) {
+                html += '<th>操作</th>';
+            }
+            html += '</tr></thead><tbody>';
+
+            therapists.forEach(therapist => {
+                html += `
+                    <tr>
+                        <td>${therapist.name}</td>
+                        <td>${therapist.gender || '-'}</td>
+                        <td>${therapist.age || '-'}</td>
+                        <td><span class="expertise">${therapist.expertise}</span></td>
+                        <td>${therapist.price}元/小时</td>
+                        <td><span class="status-badge ${getStatusBadgeClass(therapist.status)}">${getStatusText(therapist.status)}</span></td>
+                        ${isPending ? `<td><button class="btn btn-primary btn-sm" onclick="openReviewModal('${therapist.id}')">审核</button></td>` : ''}
+                    </tr>
+                `;
+            });
+
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        async function openReviewModal(therapistId) {
+            try {
+                const response = await fetch('/api/admin/therapists/pending');
+                const result = await response.json();
+                
+                if (result.success) {
+                    const therapist = result.therapists.find(t => t.id === therapistId);
+                    if (therapist) {
+                        currentTherapistId = therapistId;
+                        
+                        let detailHtml = `
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+                                <div><strong>姓名：</strong>${therapist.name}</div>
+                                <div><strong>性别：</strong>${therapist.gender || '-'}</div>
+                                <div><strong>年龄：</strong>${therapist.age || '-'}</div>
+                                <div><strong>电话：</strong>${therapist.phone}</div>
+                                <div><strong>专业领域：</strong>${therapist.expertise}</div>
+                                <div><strong>咨询价格：</strong>${therapist.price}元/小时</div>
+                                <div><strong>咨询方式：</strong>${therapist.consultationMethod}</div>
+                            </div>
+                            <div style="margin-bottom: 15px;">
+                                <strong>个人简介：</strong><br>
+                                <p style="margin-top: 5px; color: #666;">${therapist.bio || '-'}</p>
+                            </div>
+                        `;
+                        
+                        if (therapist.photo) {
+                            detailHtml += `
+                                <div style="margin-bottom: 15px;">
+                                    <strong>个人照片：</strong><br>
+                                    <img src="/uploads/${therapist.photo}" style="max-width: 200px; margin-top: 10px; border-radius: 5px;">
+                                </div>
+                            `;
+                        }
+                        
+                        if (therapist.certificate) {
+                            detailHtml += `
+                                <div>
+                                    <strong>资质证明：</strong><br>
+                                    <img src="/uploads/${therapist.certificate}" style="max-width: 300px; margin-top: 10px; border-radius: 5px;">
+                                </div>
+                            `;
+                        }
+                        
+                        document.getElementById('review-therapist-detail').innerHTML = detailHtml;
+                        openModal('review-modal');
+                    }
+                }
+            } catch (error) {
+                console.error('加载咨询师详情错误:', error);
+                showAlert('加载数据失败', 'error');
+            }
+        }
+
+        async function approveTherapist() {
+            const salary = document.getElementById('review-salary').value;
+            
+            if (!salary || parseFloat(salary) <= 0) {
+                showAlert('请输入有效的薪资待遇', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/admin/therapists/approve', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        therapistId: currentTherapistId,
+                        salary: salary
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert('审核通过，薪资已设置！', 'success');
+                    closeModal('review-modal');
+                    await loadDashboard();
+                    await loadPendingTherapists();
+                    await loadAllTherapists();
+                    await loadNegotiations();
+                } else {
+                    showAlert(result.message || '操作失败', 'error');
+                }
+            } catch (error) {
+                console.error('审核咨询师错误:', error);
+                showAlert('网络错误，请稍后重试', 'error');
+            }
+        }
+
+        function showRejectModal() {
+            closeModal('review-modal');
+            openModal('reject-modal');
+        }
+
+        async function rejectTherapist() {
+            const reason = document.getElementById('reject-reason').value;
+            
+            try {
+                const response = await fetch('/api/admin/therapists/reject', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        therapistId: currentTherapistId,
+                        reason: reason
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert('已拒绝该咨询师申请', 'success');
+                    closeModal('reject-modal');
+                    await loadDashboard();
+                    await loadPendingTherapists();
+                    await loadAllTherapists();
+                } else {
+                    showAlert(result.message || '操作失败', 'error');
+                }
+            } catch (error) {
+                console.error('拒绝咨询师错误:', error);
+                showAlert('网络错误，请稍后重试', 'error');
+            }
+        }
+
+        async function loadNegotiations() {
+            try {
+                const response = await fetch('/api/admin/salary-negotiations');
+                const result = await response.json();
+                
+                if (result.success) {
+                    renderNegotiationList(result.negotiations);
+                }
+            } catch (error) {
+                console.error('加载薪资协商错误:', error);
+            }
+        }
+
+        function renderNegotiationList(negotiations) {
+            const container = document.getElementById('negotiations-list');
+            
+            if (negotiations.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">📭</div>
+                        <p>暂无薪资协商记录</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '<table><thead><tr><th>咨询师</th><th>提议薪资</th><th>状态</th><th>更新时间</th><th>操作</th></tr></thead><tbody>';
+
+            negotiations.forEach(negotiation => {
+                const statusText = negotiation.status === 'agreed' ? '已达成' :
+                                   negotiation.status === 'waiting_therapist_response' ? '等待咨询师回复' :
+                                   negotiation.status === 'waiting_admin_response' ? '等待管理员回复' : negotiation.status;
+                
+                html += `
+                    <tr>
+                        <td>${negotiation.therapistName}</td>
+                        <td>${negotiation.proposedSalary}元/小时</td>
+                        <td><span class="status-badge ${negotiation.status === 'agreed' ? 'status-approved' : 'status-pending'}">${statusText}</span></td>
+                        <td>${formatDate(negotiation.updatedAt)}</td>
+                        <td><button class="btn btn-primary btn-sm" onclick="openNegotiationDetail('${negotiation.id}')">查看详情</button></td>
+                    </tr>
+                `;
+            });
+
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        async function openNegotiationDetail(negotiationId) {
+            try {
+                const response = await fetch(`/api/admin/salary-negotiations/${negotiationId}`);
+                const result = await response.json();
+                
+                if (result.success) {
+                    currentNegotiationId = negotiationId;
+                    const negotiation = result.negotiation;
+                    
+                    let messagesHtml = '<div class="chat-messages" style="height: 300px; overflow-y: auto; border: 1px solid #eee; border-radius: 5px; padding: 15px; margin-bottom: 15px;">';
+                    
+                    negotiation.messages.forEach(msg => {
+                        const senderClass = msg.sender === 'admin' ? 'admin' : 'therapist';
+                        const senderName = msg.sender === 'admin' ? '管理员' : negotiation.therapistName;
+                        messagesHtml += `
+                            <div class="message ${senderClass}">
+                                <strong>${senderName}</strong><br>
+                                ${msg.message}
+                                <div class="message-time">${formatDate(msg.timestamp)}</div>
+                            </div>
+                        `;
+                    });
+                    
+                    messagesHtml += '</div>';
+                    
+                    const contentHtml = `
+                        <div style="margin-bottom: 15px;">
+                            <strong>咨询师：</strong>${negotiation.therapistName}<br>
+                            <strong>当前提议薪资：</strong>${negotiation.proposedSalary}元/小时<br>
+                            <strong>状态：</strong>${negotiation.status === 'agreed' ? '已达成协议' : '协商中'}
+                        </div>
+                        ${messagesHtml}
+                        ${negotiation.status !== 'agreed' ? `
+                            <div class="form-group">
+                                <label for="negotiation-salary">新的薪资提议（元/小时）</label>
+                                <input type="number" id="negotiation-salary" min="0" step="0.01" placeholder="留空则保持当前薪资">
+                            </div>
+                            <div class="form-group">
+                                <label for="negotiation-message">消息</label>
+                                <textarea id="negotiation-message" placeholder="请输入消息内容"></textarea>
+                            </div>
+                            <button class="btn btn-primary" onclick="sendNegotiationMessage()">发送消息</button>
+                        ` : ''}
+                    `;
+                    
+                    document.getElementById('negotiation-detail-content').innerHTML = contentHtml;
+                    openModal('negotiation-detail-modal');
+                }
+            } catch (error) {
+                console.error('加载协商详情错误:', error);
+                showAlert('加载数据失败', 'error');
+            }
+        }
+
+        async function sendNegotiationMessage() {
+            const message = document.getElementById('negotiation-message').value;
+            const proposedSalary = document.getElementById('negotiation-salary').value;
+            
+            if (!message && !proposedSalary) {
+                showAlert('请输入消息或新的薪资提议', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/admin/salary-negotiations/${currentNegotiationId}/message`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        message: message || '调整薪资提议',
+                        proposedSalary: proposedSalary || undefined
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert('消息已发送', 'success');
+                    closeModal('negotiation-detail-modal');
+                    await loadNegotiations();
+                } else {
+                    showAlert(result.message || '发送失败', 'error');
+                }
+            } catch (error) {
+                console.error('发送消息错误:', error);
+                showAlert('网络错误，请稍后重试', 'error');
+            }
+        }
+
+        async function loadAppointments() {
+            try {
+                const response = await fetch('/api/admin/appointments');
+                const result = await response.json();
+                
+                if (result.success) {
+                    renderAppointmentList(result.appointments);
+                }
+            } catch (error) {
+                console.error('加载预约列表错误:', error);
+            }
+        }
+
+        function renderAppointmentList(appointments) {
+            const container = document.getElementById('appointments-list');
+            
+            if (appointments.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">📭</div>
+                        <p>暂无预约数据</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '<table><thead><tr><th>用户</th><th>咨询师</th><th>专业领域</th><th>日期</th><th>时间</th><th>价格</th><th>状态</th></tr></thead><tbody>';
+
+            appointments.forEach(appointment => {
+                html += `
+                    <tr>
+                        <td>${appointment.userName}</td>
+                        <td>${appointment.therapistName}</td>
+                        <td><span class="expertise">${appointment.therapistExpertise}</span></td>
+                        <td>${appointment.day}</td>
+                        <td>${appointment.time}</td>
+                        <td>${appointment.price}元</td>
+                        <td><span class="status-badge ${getStatusBadgeClass(appointment.status)}">${getStatusText(appointment.status)}</span></td>
+                    </tr>
+                `;
+            });
+
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+    </script>
+</body>
+</html>
