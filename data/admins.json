@@ -1,0 +1,9 @@
+[
+  {
+    "id": "admin-1",
+    "username": "admin",
+    "password": "admin123",
+    "role": "admin",
+    "createdAt": "2026-05-02T09:55:10.210Z"
+  }
+]

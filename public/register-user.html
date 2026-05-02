@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户注册 - 在线心理咨询预约系统</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <a href="/" class="logo">心理咨询中心</a>
+            <nav>
+                <a href="/">首页</a>
+                <a href="login.html">登录</a>
+                <a href="register-therapist.html">咨询师注册</a>
+            </nav>
+        </div>
+    </header>
+
+    <div class="auth-container">
+        <div class="auth-card" style="max-width: 500px;">
+            <h2>用户注册</h2>
+            
+            <div id="alert-container"></div>
+
+            <form id="register-form">
+                <div class="form-group">
+                    <label for="username">用户名 *</label>
+                    <input type="text" id="username" name="username" required placeholder="请输入用户名">
+                </div>
+
+                <div class="form-group">
+                    <label for="password">密码 *</label>
+                    <input type="password" id="password" name="password" required placeholder="请输入密码">
+                </div>
+
+                <div class="form-group">
+                    <label for="confirmPassword">确认密码 *</label>
+                    <input type="password" id="confirmPassword" name="confirmPassword" required placeholder="请再次输入密码">
+                </div>
+
+                <div class="form-group">
+                    <label for="name">姓名 *</label>
+                    <input type="text" id="name" name="name" required placeholder="请输入真实姓名">
+                </div>
+
+                <div class="form-group">
+                    <label for="gender">性别</label>
+                    <select id="gender" name="gender">
+                        <option value="">请选择</option>
+                        <option value="男">男</option>
+                        <option value="女">女</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="age">年龄</label>
+                    <input type="number" id="age" name="age" min="1" max="120" placeholder="请输入年龄">
+                </div>
+
+                <div class="form-group">
+                    <label for="phone">联系电话 *</label>
+                    <input type="tel" id="phone" name="phone" required placeholder="请输入联系电话">
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width: 100%;">
+                    注册
+                </button>
+            </form>
+
+            <div style="text-align: center; margin-top: 20px;">
+                <p style="color: #999;">
+                    已有账号？
+                    <a href="login.html" style="color: #667eea;">立即登录</a>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/common.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const registerForm = document.getElementById('register-form');
+            
+            registerForm.addEventListener('submit', async function(e) {
+                e.preventDefault();
+
+                const password = document.getElementById('password').value;
+                const confirmPassword = document.getElementById('confirmPassword').value;
+
+                if (password !== confirmPassword) {
+                    showAlert('两次输入的密码不一致', 'error');
+                    return;
+                }
+
+                if (password.length < 6) {
+                    showAlert('密码长度至少为6位', 'error');
+                    return;
+                }
+
+                const phone = document.getElementById('phone').value;
+                const phoneRegex = /^[0-9]+$/;
+                if (!phoneRegex.test(phone)) {
+                    showAlert('手机号只能包含数字', 'error');
+                    return;
+                }
+
+                const formData = {
+                    username: document.getElementById('username').value,
+                    password: password,
+                    name: document.getElementById('name').value,
+                    gender: document.getElementById('gender').value,
+                    age: document.getElementById('age').value,
+                    phone: document.getElementById('phone').value
+                };
+
+                try {
+                    const response = await fetch('/api/auth/register/user', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(formData)
+                    });
+
+                    const result = await response.json();
+
+                    if (result.success) {
+                        showAlert('注册成功！即将跳转到登录页面', 'success');
+                        
+                        setTimeout(() => {
+                            window.location.href = 'login.html';
+                        }, 1500);
+                    } else {
+                        showAlert(result.message || '注册失败', 'error');
+                    }
+                } catch (error) {
+                    console.error('注册错误:', error);
+                    showAlert('网络错误，请稍后重试', 'error');
+                }
+            });
+        });
+
+        function showAlert(message, type) {
+            const container = document.getElementById('alert-container');
+            const alertClass = type === 'success' ? 'alert-success' : 'alert-error';
+            
+            container.innerHTML = `
+                <div class="alert ${alertClass}">
+                    ${message}
+                </div>
+            `;
+
+            setTimeout(() => {
+                container.innerHTML = '';
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
