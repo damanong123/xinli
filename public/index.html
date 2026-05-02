@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>在线心理咨询预约系统</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <a href="/" class="logo">心理咨询中心</a>
+            <nav>
+                <a href="login.html">登录</a>
+                <a href="register-user.html">用户注册</a>
+                <a href="register-therapist.html">咨询师注册</a>
+            </nav>
+        </div>
+    </header>
+
+    <div class="auth-container">
+        <div class="auth-card">
+            <h1>在线心理咨询预约系统</h1>
+            <p style="text-align: center; color: #666; margin-bottom: 30px;">
+                专业的心理咨询服务，守护您的心理健康
+            </p>
+            
+            <div class="role-selector">
+                <div class="role-option" onclick="window.location.href='login.html'">
+                    <div class="icon">👤</div>
+                    <div class="label">登录系统</div>
+                </div>
+            </div>
+
+            <div style="text-align: center; margin-top: 30px;">
+                <p style="color: #999; margin-bottom: 15px;">还没有账号？</p>
+                <a href="register-user.html" class="btn btn-primary" style="margin-right: 10px;">用户注册</a>
+                <a href="register-therapist.html" class="btn btn-secondary">咨询师注册</a>
+            </div>
+
+            <div style="margin-top: 40px; padding-top: 30px; border-top: 1px solid #eee;">
+                <h3 style="color: #555; margin-bottom: 15px; text-align: center;">专业领域</h3>
+                <div style="display: flex; justify-content: center; gap: 20px; flex-wrap: wrap;">
+                    <div style="text-align: center;">
+                        <div style="font-size: 24px; margin-bottom: 5px;">😔</div>
+                        <div style="color: #666;">抑郁</div>
+                    </div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 24px; margin-bottom: 5px;">🔒</div>
+                        <div style="color: #666;">自闭</div>
+                    </div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 24px; margin-bottom: 5px;">🧩</div>
+                        <div style="color: #666;">人格分裂</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/common.js"></script>
+</body>
+</html>
