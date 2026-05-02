@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>咨询师注册 - 在线心理咨询预约系统</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <a href="/" class="logo">心理咨询中心</a>
+            <nav>
+                <a href="/">首页</a>
+                <a href="login.html">登录</a>
+                <a href="register-user.html">用户注册</a>
+            </nav>
+        </div>
+    </header>
+
+    <div class="container" style="padding: 40px 20px;">
+        <div class="card" style="max-width: 700px; margin: 0 auto;">
+            <div class="card-header">
+                <h2>心理咨询师注册</h2>
+                <p style="color: #666; margin-top: 10px;">注册后需等待管理员审核通过才能开始接诊</p>
+            </div>
+            
+            <div id="alert-container"></div>
+
+            <form id="register-form" enctype="multipart/form-data">
+                <h3 style="color: #555; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid #eee;">基本信息</h3>
+                
+                <div class="form-group">
+                    <label for="username">用户名 *</label>
+                    <input type="text" id="username" name="username" required placeholder="请输入用户名">
+                </div>
+
+                <div class="form-group">
+                    <label for="password">密码 *</label>
+                    <input type="password" id="password" name="password" required placeholder="请输入密码（至少6位）">
+                </div>
+
+                <div class="form-group">
+                    <label for="confirmPassword">确认密码 *</label>
+                    <input type="password" id="confirmPassword" name="confirmPassword" required placeholder="请再次输入密码">
+                </div>
+
+                <div class="form-group">
+                    <label for="name">姓名 *</label>
+                    <input type="text" id="name" name="name" required placeholder="请输入真实姓名">
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div class="form-group">
+                        <label for="gender">性别 *</label>
+                        <select id="gender" name="gender" required>
+                            <option value="">请选择</option>
+                            <option value="男">男</option>
+                            <option value="女">女</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="age">年龄 *</label>
+                        <input type="number" id="age" name="age" min="18" max="80" required placeholder="请输入年龄">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="phone">联系电话 *</label>
+                    <input type="tel" id="phone" name="phone" required placeholder="请输入联系电话">
+                </div>
+
+                <h3 style="color: #555; margin: 30px 0 20px; padding-bottom: 10px; border-bottom: 1px solid #eee;">专业信息</h3>
+
+                <div class="form-group">
+                    <label for="expertise">专业领域 *</label>
+                    <select id="expertise" name="expertise" required>
+                        <option value="">请选择专业领域</option>
+                        <option value="抑郁">抑郁</option>
+                        <option value="自闭">自闭</option>
+                        <option value="人格分裂">人格分裂</option>
+                    </select>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div class="form-group">
+                        <label for="price">咨询价格（元/小时）*</label>
+                        <input type="number" id="price" name="price" min="0" step="0.01" required placeholder="请输入咨询价格">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="consultationMethod">咨询方式 *</label>
+                        <select id="consultationMethod" name="consultationMethod" required>
+                            <option value="">请选择</option>
+                            <option value="线上视频">线上视频</option>
+                            <option value="线上语音">线上语音</option>
+                            <option value="线下面谈">线下面谈</option>
+                            <option value="线上+线下">线上+线下</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="bio">个人简介 *</label>
+                    <textarea id="bio" name="bio" required placeholder="请输入个人简介，包括教育背景、从业经验、专业特长等..."></textarea>
+                </div>
+
+                <h3 style="color: #555; margin: 30px 0 20px; padding-bottom: 10px; border-bottom: 1px solid #eee;">资质证明</h3>
+
+                <div class="form-group">
+                    <label for="photo">个人照片</label>
+                    <input type="file" id="photo" name="photo" accept="image/*">
+                    <p style="font-size: 12px; color: #999; margin-top: 5px;">支持 JPG、PNG、GIF 格式，最大 5MB</p>
+                </div>
+
+                <div class="form-group">
+                    <label for="certificate">资质证明图片 *</label>
+                    <input type="file" id="certificate" name="certificate" accept="image/*" required>
+                    <p style="font-size: 12px; color: #999; margin-top: 5px;">请上传心理咨询师资格证书等相关资质证明，支持 JPG、PNG、GIF 格式，最大 5MB</p>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 20px;">
+                    提交注册申请
+                </button>
+            </form>
+
+            <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;">
+                <p style="color: #999;">
+                    已有账号？
+                    <a href="login.html" style="color: #667eea;">立即登录</a>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/common.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const registerForm = document.getElementById('register-form');
+            
+            registerForm.addEventListener('submit', async function(e) {
+                e.preventDefault();
+
+                const password = document.getElementById('password').value;
+                const confirmPassword = document.getElementById('confirmPassword').value;
+
+                if (password !== confirmPassword) {
+                    showAlert('两次输入的密码不一致', 'error');
+                    return;
+                }
+
+                if (password.length < 6) {
+                    showAlert('密码长度至少为6位', 'error');
+                    return;
+                }
+
+                const formData = new FormData(registerForm);
+
+                try {
+                    const response = await fetch('/api/auth/register/therapist', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    const result = await response.json();
+
+                    if (result.success) {
+                        showAlert('注册申请已提交，请等待管理员审核！', 'success');
+                        
+                        setTimeout(() => {
+                            window.location.href = 'login.html';
+                        }, 2000);
+                    } else {
+                        showAlert(result.message || '注册失败', 'error');
+                    }
+                } catch (error) {
+                    console.error('注册错误:', error);
+                    showAlert('网络错误，请稍后重试', 'error');
+                }
+            });
+        });
+
+        function showAlert(message, type) {
+            const container = document.getElementById('alert-container');
+            const alertClass = type === 'success' ? 'alert-success' : 'alert-error';
+            
+            container.innerHTML = `
+                <div class="alert ${alertClass}">
+                    ${message}
+                </div>
+            `;
+
+            setTimeout(() => {
+                container.innerHTML = '';
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
